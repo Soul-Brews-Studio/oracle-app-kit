@@ -102,6 +102,9 @@ public struct OracleWidgetContent: View {
 
     public var body: some View {
         Group {
+            if let q = snap.quota, !q.isEmpty {
+                quotaBody(q)
+            } else {
             switch size {
             case .small:
                 VStack(alignment: .leading, spacing: 0) { lead; Spacer(minLength: 8); footer }
@@ -125,6 +128,7 @@ public struct OracleWidgetContent: View {
                     Spacer(minLength: 8)
                     footer
                 }
+            }
             }
         }
         .environment(\.colorScheme, .dark)
@@ -242,6 +246,107 @@ public struct OracleWidgetContent: View {
     private func clock(_ d: Date) -> String {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "HH:mm"
         return f.string(from: d)
+    }
+}
+// MARK: - Quota (an app that watches tokens: Argus)
+// One hero: the token to use next. The rest whispers: each token's week, fullest first.
+extension OracleWidgetContent {
+    @ViewBuilder func quotaBody(_ all: [Quota]) -> some View {
+        let next = Quota.next(all, now: now)
+        let rows = Quota.ranked(all, now: now)
+        switch size {
+        case .small:
+            VStack(alignment: .leading, spacing: 0) { quotaLead(next, all: all); Spacer(minLength: 8); footer }
+        case .medium:
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 14) {
+                    quotaLead(next, all: all).frame(width: 118, alignment: .leading)
+                    quotaRows(rows, max: 4, five: false).frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                Spacer(minLength: 6)
+                footer
+            }
+        case .large:
+            VStack(alignment: .leading, spacing: 0) {
+                quotaLead(next, all: all)
+                Rectangle().fill(.white.opacity(0.10)).frame(height: 0.5).padding(.vertical, 10)
+                quotaRows(rows, max: 9, five: true)
+                Spacer(minLength: 6)
+                footer
+            }
+        }
+    }
+
+    private func quotaLead(_ next: Quota?, all: [Quota]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(next?.name ?? "none")
+                .font(.system(size: 34, weight: .semibold, design: .rounded))
+                .foregroundStyle(next == nil ? AnyShapeStyle(Color.orange) : AnyShapeStyle(accent))
+                .widgetAccentable()
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.bottom, -2)
+            Text(next == nil ? "no token free" : "use next")
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+            if let n = next {
+                Text("week \(Int(n.sevenNow(now).rounded())) % · 5 h \(Int(n.fiveNow(now).rounded())) %")
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.primary).lineLimit(1)
+                    .padding(.top, 8)
+            }
+            let full = all.filter { !$0.old(now) && $0.sevenNow(now) >= 100 }.count
+            if full > 0 {
+                Text("\(full) full this week").font(.system(size: 11, weight: .medium)).foregroundStyle(.red).padding(.top, 2)
+            }
+        }
+    }
+
+    private func quotaRows(_ rows: [Quota], max n: Int, five: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows.prefix(n), id: \.self) { q in
+                let old = q.old(now), w = q.sevenNow(now)
+                HStack(spacing: 8) {
+                    Text(q.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        .frame(width: 44, alignment: .leading)
+                    quotaBar(w, old: old)
+                    Text("\(Int(w.rounded()))%").font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .frame(width: 34, alignment: .trailing)
+                    if five {
+                        Text("5h \(Int(q.fiveNow(now).rounded()))%").font(.system(size: 11).monospacedDigit())
+                            .foregroundStyle(.secondary).frame(width: 46, alignment: .trailing)
+                        Text(quotaBack(q)).font(.system(size: 11).monospacedDigit())
+                            .foregroundStyle(.tertiary).frame(width: 58, alignment: .trailing)
+                    }
+                }
+                .foregroundStyle(old ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
+                .frame(height: five ? 21 : 20)
+            }
+            if rows.count > n {
+                Text("+\(rows.count - n) more").font(.system(size: 11)).foregroundStyle(.tertiary).frame(height: 16)
+            }
+        }
+    }
+
+    private func quotaBar(_ pct: Double, old: Bool) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.10))
+                Capsule().fill(old ? Color.white.opacity(0.25) : quotaInk(pct))
+                    .frame(width: max(3, g.size.width * pct / 100))
+                    .widgetAccentable()
+            }
+        }
+        .frame(height: 6)
+    }
+
+    private func quotaInk(_ pct: Double) -> Color {
+        pct >= 90 ? .red : pct >= 75 ? .orange : accent
+    }
+
+    /// When the week is whole again: "Thu 07:00".
+    private func quotaBack(_ q: Quota) -> String {
+        guard let r = q.sevenReset, r > now.timeIntervalSince1970 else { return "" }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: r))
     }
 }
 #endif

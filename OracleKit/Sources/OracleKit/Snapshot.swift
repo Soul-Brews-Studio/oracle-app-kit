@@ -22,6 +22,8 @@ public struct OracleSnapshot: Codable, Sendable, Equatable {
     public var latestHandoff: String?    // newest ψ/inbox/handoff file, prettified
     public var inboxUnread: Int?         // arrived since the baseline and not opened in the app
     public var unreadTitles: [String]?   // newest unread first, prettified
+    // v3
+    public var quota: [Quota]?           // token usage, from ~/.oracle/widget/<key>/quota.json (Argus); nil = none
 
     public struct Activity: Codable, Sendable, Equatable, Hashable {
         public var title: String         // pane's current task (terminal title) or its space/tab

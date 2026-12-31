@@ -1,4 +1,6 @@
 include:
+  - path: Apps/Argus/app.yml
+    relativePaths: false
   - path: Apps/Athena/app.yml
     relativePaths: false
   - path: Apps/Hub/app.yml
