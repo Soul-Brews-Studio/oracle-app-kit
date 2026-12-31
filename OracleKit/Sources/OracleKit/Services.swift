@@ -213,7 +213,8 @@ public final class OracleStore: ObservableObject {
                                   inboxNew: inbox.filter { $0.modified > dayAgo }.count,
                                   latestHandoff: handoff,
                                   inboxUnread: unread.count,
-                                  unreadTitles: inbox.filter { unread.contains($0.path) }.prefix(3).map { OracleStore.prettify($0.name) })
+                                  unreadTitles: inbox.filter { unread.contains($0.path) }.prefix(3).map { OracleStore.prettify($0.name) },
+                                  quota: QuotaFile.read(key: config.appKey))
         SnapshotStore.write(snap, config: config) {   // off the main thread; reload once it's on disk
             #if canImport(WidgetKit)
             WidgetCenter.shared.reloadAllTimelines()
